@@ -1,4 +1,5 @@
-//! One-shot eBGP prefix exchange for isolated test networks.
+//! Single-session and persistent eBGP prefix exchange for isolated test networks.
+mod speaker;
 mod wire;
 
 use clap::{Args, Parser, Subcommand};
@@ -33,6 +34,8 @@ struct Session {
 }
 #[derive(Subcommand)]
 enum Role {
+    /// Listen across reconnects and select the best route for one prefix.
+    Serve(speaker::Options),
     /// Import exactly one explicitly allowed prefix and wait for its withdrawal.
     Listen {
         address: SocketAddrV4,
@@ -52,7 +55,7 @@ enum Role {
         prefix: Ipv4Net,
         #[arg(long)]
         next_hop: Ipv4Addr,
-        #[arg(long,default_value_t=100,value_parser=clap::value_parser!(u64).range(0..=3000))]
+        #[arg(long,default_value_t=100,value_parser=clap::value_parser!(u64).range(0..=3600000))]
         hold_ms: u64,
     },
 }
@@ -110,6 +113,7 @@ fn accept(address: SocketAddrV4, peer: Ipv4Addr) -> Result<TcpStream> {
 
 fn main() -> Result<()> {
     match Cli::parse().role {
+        Role::Serve(options) => speaker::serve(options)?,
         Role::Listen {
             address,
             session,

@@ -36,3 +36,28 @@ def exchange(peer_as):
 exchange(64513)
 exchange(64514)
 print("eBGP announcement, withdrawal and wrong AS checks passed")
+
+
+def reconnect():
+    with sp.Popen([exe, "serve", "127.0.0.1:0", "--peer", "127.0.0.1=64513",
+                   "--local-as", "64512", "--router-id", "192.0.2.1",
+                   "--allow", route, "--duration-ms", "1200"],
+                  stdout=sp.PIPE, text=True) as server:
+        try:
+            address = json.loads(server.stdout.readline())["listening"]
+            for _ in range(2):
+                sp.run([exe, "announce", address, "--local-as", "64513",
+                        "--peer-as", "64512", "--router-id", "192.0.2.2",
+                        "--prefix", route, "--next-hop", "192.0.2.2"],
+                       timeout=5, capture_output=True, check=True)
+            events = list(map(json.loads, server.communicate(timeout=4)[0].splitlines()))
+            assert server.returncode == 0
+            assert [e["event"] for e in events if e["event"] != "established"] == [
+                "selected", "withdrawn", "selected", "withdrawn"]
+        finally:
+            if server.poll() is None:
+                server.kill()
+
+
+reconnect()
+print("Persistent speaker accepted a reconnect")

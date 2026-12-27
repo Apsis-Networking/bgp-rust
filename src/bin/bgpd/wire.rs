@@ -103,6 +103,7 @@ pub fn announce(prefix: Ipv4Net, asn: u16, hop: Ipv4Addr) -> Vec<u8> {
     body
 }
 
+#[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Route {
     pub path: Vec<u16>,
     pub hop: Ipv4Addr,
